@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: collector
+  mvc:
+    async:
+      request-timeout: 25s
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+      fail-on-null-for-primitives: true
+      fail-on-numbers-for-enums: true
+      fail-on-trailing-tokens: true
+    mapper:
+      allow-coercion-of-scalars: false
+
+collector:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    sensors-topic: telemetry.sensors.v1
+    hubs-topic: telemetry.hubs.v1
