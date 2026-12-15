@@ -13,6 +13,10 @@ spring:
     mapper:
       allow-coercion-of-scalars: false
 
+grpc:
+  server:
+    port: 59091
+
 collector:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
