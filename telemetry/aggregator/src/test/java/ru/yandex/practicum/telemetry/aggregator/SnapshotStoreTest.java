@@ -55,6 +55,43 @@ class SnapshotStoreTest {
     }
 
     @Test
+    void tracksLatestDuplicateTimestampWithoutMutatingConfirmedSnapshot() {
+        Instant t1 = Instant.ofEpochMilli(1);
+        Instant t2 = Instant.ofEpochMilli(2);
+        Instant t3 = Instant.ofEpochMilli(3);
+
+        SensorsSnapshotAvro confirmed = save("hub", "s", t1, new SwitchSensorAvro(true));
+        assertThat(store.next(new SensorEventAvro("s", "hub", t3, new SwitchSensorAvro(true)))).isEmpty();
+        assertThat(confirmed.getSensorsState().get("s"))
+                .isEqualTo(new SensorStateAvro(t1, new SwitchSensorAvro(true)));
+
+        assertThat(store.next(new SensorEventAvro("s", "hub", t2, new SwitchSensorAvro(false)))).isEmpty();
+
+        SensorsSnapshotAvro sameMaxTimeChange = save("hub", "s", t3, new SwitchSensorAvro(false));
+        assertThat(sameMaxTimeChange.getSensorsState())
+                .containsEntry("s", new SensorStateAvro(t3, new SwitchSensorAvro(false)));
+        assertThat(confirmed.getSensorsState().get("s"))
+                .isEqualTo(new SensorStateAvro(t1, new SwitchSensorAvro(true)));
+    }
+
+    @Test
+    void observeAdvancesTimestampOnlyForMatchingSavedReading() {
+        Instant t1 = Instant.ofEpochMilli(1);
+        Instant t2 = Instant.ofEpochMilli(2);
+        Instant t3 = Instant.ofEpochMilli(3);
+        Instant t5 = Instant.ofEpochMilli(5);
+
+        SensorsSnapshotAvro confirmed = save("hub", "s", t1, new SwitchSensorAvro(true));
+        store.observe(new SensorEventAvro("s", "hub", t5, new SwitchSensorAvro(false)));
+        store.observe(new SensorEventAvro("s", "hub", t3, new SwitchSensorAvro(true)));
+
+        assertThat(confirmed.getSensorsState().get("s"))
+                .isEqualTo(new SensorStateAvro(t1, new SwitchSensorAvro(true)));
+        assertThat(store.next(new SensorEventAvro("s", "hub", t2, new SwitchSensorAvro(false)))).isEmpty();
+        assertThat(store.next(new SensorEventAvro("s", "hub", t3, new SwitchSensorAvro(false)))).isPresent();
+    }
+
+    @Test
     void restoresAllReadingsFromAvroSnapshot() {
         SensorEventAvro event = new SensorEventAvro("s", "a", START, new SwitchSensorAvro(true));
         AvroSerializer serializer = new AvroSerializer();

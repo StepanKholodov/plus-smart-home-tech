@@ -31,7 +31,7 @@ class SnapshotPublisher implements ConsumerSeekAware {
     @Override
     public void onPartitionsAssigned(Map<TopicPartition, Long> assignments, ConsumerSeekCallback callback) {
         if (!assignments.isEmpty()) {
-            recovery.restore(topic, store);
+            recovery.restore(topic, store, assignments);
         }
     }
 
