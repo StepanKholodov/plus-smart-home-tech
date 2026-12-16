@@ -1,6 +1,8 @@
 # Collector
 
-Сервис спринта 19 принимает телеметрию по HTTP и сохраняет её в Kafka в бинарном формате Avro. Оба эндпоинта возвращают HTTP 200 после подтверждения брокера. Ключ сообщения равен `hubId`.
+Collector принимает телеметрию по gRPC на порту 59091 и по HTTP на порту 8080.
+Методы `CollectSensorEvent` и `CollectHubEvent` описаны в [контракте Protobuf](../serialization/proto-schemas/src/main/protobuf/telemetry/services/collector_controller.proto).
+Оба интерфейса подтверждают запрос после записи события в Kafka в формате Avro с ключом `hubId`.
 
 | POST | Типы событий | Топик |
 | --- | --- | --- |
@@ -17,11 +19,11 @@ docker compose up -d kafka kafka-init-topics
 java -jar telemetry/collector/target/collector-1.0-SNAPSHOT.jar
 ```
 
-Collector слушает порт 8080. Для проверки штатным Hub Router откройте второй терминал в корне проекта. Скрипт выбирает сценарий по имени текущей ветки `1-collector-json`.
+Для проверки gRPC штатным Hub Router откройте второй терминал в корне проекта.
 
 ```sh
 cd hub-router
-HUB_ROUTER_EXECUTION_COLLECTOR_PORT=8080 bash run-tests.sh
+HUB_ROUTER_EXECUTION_COLLECTOR_PORT=59091 bash scripts/macos_linux/2-collector-grpc-tests.sh
 ```
 
 Пример запроса к запущенному сервису из OpenAPI. Если пропустить `timestamp`, Collector подставит текущее время. Для датчика температуры идентификаторы и время находятся в общей записи `SensorEventAvro`, как в схеме Hub Router.
