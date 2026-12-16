@@ -16,12 +16,8 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       auto-offset-reset: earliest
-      enable-auto-commit: false
       max-poll-records: 20
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-    listener:
-      ack-mode: record
-      poll-timeout: 500ms
 
 grpc:
   client:
@@ -32,6 +28,7 @@ grpc:
       negotiationType: plaintext
 
 telemetry:
+  poll-timeout: 500ms
   topics:
     hubs: telemetry.hubs.v1
     snapshots: telemetry.snapshots.v1

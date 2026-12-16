@@ -45,13 +45,13 @@ import static ru.yandex.practicum.kafka.telemetry.event.DeviceTypeAvro.TEMPERATU
         "spring.sql.init.mode=never"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({HubEventProcessor.class, ScenarioEvaluator.class, ConditionMatcher.class})
+@Import({HubEventService.class, ScenarioEvaluator.class, ConditionMatcher.class})
 class ScenarioLifecycleTest {
     private static final Instant TIME = Instant.EPOCH;
     @Autowired
     private EntityManager entityManager;
     @Autowired
-    private HubEventProcessor events;
+    private HubEventService events;
     @Autowired
     private ScenarioEvaluator evaluator;
     @Autowired

@@ -1,7 +1,12 @@
 package ru.yandex.practicum.telemetry.analyzer.service;
 
+import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.TimeoutException;
+import org.apache.kafka.common.errors.WakeupException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +19,7 @@ import ru.yandex.practicum.telemetry.analyzer.client.HubRouterClient;
 import ru.yandex.practicum.telemetry.analyzer.model.Action;
 import ru.yandex.practicum.telemetry.analyzer.service.ScenarioEvaluator.Command;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,6 +43,8 @@ class SnapshotProcessorTest {
             new SensorsSnapshotAvro("hub-1", Instant.EPOCH, Map.of());
 
     @Mock
+    private Consumer<String, SensorsSnapshotAvro> consumer;
+    @Mock
     private ScenarioEvaluator evaluator;
     @Mock
     private HubRouterClient router;
@@ -44,7 +53,34 @@ class SnapshotProcessorTest {
 
     @BeforeEach
     void setUp() {
-        processor = new SnapshotProcessor(evaluator, router);
+        processor = new SnapshotProcessor(consumer, evaluator, router, TOPIC, Duration.ofMillis(500));
+    }
+
+    @Test
+    void retainsConfirmedCommandUntilOffsetIsCommitted() {
+        TopicPartition partition = new TopicPartition(TOPIC, 0);
+        ConsumerRecord<String, SensorsSnapshotAvro> record = new ConsumerRecord<>(TOPIC, 0, 10L, "hub-1", SNAPSHOT);
+        ConsumerRecords<String, SensorsSnapshotAvro> batch = new ConsumerRecords<>(Map.of(partition, List.of(record)));
+        Map<TopicPartition, OffsetAndMetadata> next = Map.of(partition, new OffsetAndMetadata(11));
+        Command command = command("hub-1", "night", 1L, "lamp", INVERSE, null);
+        when(evaluator.evaluate(SNAPSHOT)).thenReturn(List.of(command));
+        doThrow(new TimeoutException("commit failed")).doNothing().when(consumer).commitSync(next);
+        when(consumer.poll(Duration.ofMillis(500)))
+                .thenReturn(batch)
+                .thenReturn(batch)
+                .thenAnswer(invocation -> {
+                    processor.stop();
+                    throw new WakeupException();
+                });
+
+        processor.start();
+
+        verify(consumer).subscribe(List.of(TOPIC), processor);
+        verify(consumer).seek(partition, 10L);
+        verify(consumer, times(2)).commitSync(next);
+        verify(evaluator, times(2)).evaluate(SNAPSHOT);
+        verify(router).send(command);
+        verify(consumer).close(Duration.ofSeconds(5));
     }
 
     @Test
